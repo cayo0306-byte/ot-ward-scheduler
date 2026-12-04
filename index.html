@@ -184,6 +184,18 @@
         border-collapse: collapse;
         table-layout: fixed;
       }
+      /* 第一頁（病房總表＋評估ICF＋復工）緊湊版面，確保塎進一張 A4 橫式 */
+      .print-first-page .print-summary-table {
+        font-size: 8.5pt;
+        margin-bottom: 4px !important;
+      }
+      .print-first-page .print-summary-table th,
+      .print-first-page .print-summary-table td {
+        padding: 1.5px 3px;
+        line-height: 1.25;
+      }
+      .print-first-page h2 { font-size: 13pt !important; margin-bottom: 4px !important; }
+      .print-first-page h3 { font-size: 10pt !important; margin: 4px 0 2px 0 !important; }
       .print-announce-table th,
       .print-announce-table td {
         border: 1.8px solid #000000;
@@ -409,8 +421,8 @@
 
       <!-- 紀錄二次順序與備註 -->
       <div class="bg-white rounded-2xl border border-cream-200 shadow-sm p-4">
-        <h3 class="text-sm font-bold text-slate-800 mb-3">紀錄二次順序與總表備註</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <h3 class="text-sm font-bold text-slate-800 mb-3">紀錄二次順序</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">紀錄二次輪值順序</label>
             <input id="recordOrderInput" type="text"
@@ -422,12 +434,6 @@
             <input id="recordCurrentInput" type="text"
               class="w-full px-3 py-2 text-sm bg-cream-50 border border-cream-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-morandi-teal"
               placeholder="例如：儀 歐 吳" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">總表底部附註</label>
-            <input id="footerNoteInput" type="text"
-              class="w-full px-3 py-2 text-sm bg-cream-50 border border-cream-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-morandi-teal"
-              placeholder="例如：評估/ICF 類別：不指定、兒童、成人" />
           </div>
         </div>
       </div>
@@ -1607,6 +1613,16 @@
         }
       });
 
+      // 2.5 病房 WR（格子標記 WR 時，由該病房負責 OT 出席）
+      state.wards.forEach(w => {
+        const cell = w.schedule?.[period]?.[dayIdx];
+        if (!cell || !w.otId || w.otId !== therapistId) return;
+        if (!(cell.tags || []).includes('WR')) return;
+        const m = String(w.wrTime || '').match(/\d{1,2}\s*[:：]\s*\d{2}/);
+        const timeStr = m ? ' ' + m[0].replace(/\s/g, '').replace('：', ':') : '';
+        tasks.push({ text: `${w.name}R${timeStr}`, type: 'wr' });
+      });
+
       // 3. 個人額外業務
       const extras = state.personalExtra[therapistId]?.[period]?.[dayIdx] || [];
       extras.forEach(ex => {
@@ -1692,8 +1708,7 @@
         renderRehabTable();
         document.getElementById('recordOrderInput').value = state.recordOrder || '';
         document.getElementById('recordCurrentInput').value = state.recordCurrent || '';
-        document.getElementById('footerNoteInput').value = state.footerNote || '';
-      } else if (activeTab === 'rotation') {
+        } else if (activeTab === 'rotation') {
         renderActivitySequenceEditor();
         renderTherapistRotationTable();
         renderAnnouncementsPreview();
@@ -2086,6 +2101,7 @@
               if (tk.type === 'rehab') cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
               else if (tk.type === 'eval') cls = 'bg-amber-50 text-amber-800 border-amber-200';
               else if (tk.type === 'icf') cls = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+              else if (tk.type === 'wr') cls = 'bg-sky-50 text-sky-700 border-sky-200 font-bold';
               else if (tk.type === 'extra-important') cls = 'bg-rose-50 text-rose-700 border-rose-200 font-bold';
               return `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] border leading-tight ${cls}">${escapeHtml(tk.text)}</span>`;
             }).join('');
@@ -2958,16 +2974,16 @@
             <input id="exportWardSummary" type="checkbox" onchange="updateExportCount()"
               class="w-4 h-4 rounded text-morandi-teal focus:ring-morandi-teal" />
             <div>
-              <div class="text-sm font-semibold text-slate-800">各病房活動總覽表（8W~12W 橫向總表）</div>
-              <div class="text-[11px] text-slate-500">彙整所有病房週一至週五上下午排程與 WR 時間</div>
+              <div class="text-sm font-semibold text-slate-800">第一頁：各病房活動排程＋評估 / ICF＋復健工作總表</div>
+              <div class="text-[11px] text-slate-500">彙整所有病房週一至週五上下午排程、WR 時間、評估 ICF 與復工總表</div>
             </div>
           </label>
           <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-cream-200 bg-cream-50/60 hover:bg-cream-100/70 cursor-pointer transition">
             <input id="exportPersonalSummary" type="checkbox" onchange="updateExportCount()"
               class="w-4 h-4 rounded text-morandi-teal focus:ring-morandi-teal" />
             <div>
-              <div class="text-sm font-semibold text-slate-800">個人活動時間表（含評估 / ICF / 復工表）</div>
-              <div class="text-[11px] text-slate-500">包含每位治療師個人課表、評估 ICF 與復健工作總表</div>
+              <div class="text-sm font-semibold text-slate-800">個人活動時間表</div>
+              <div class="text-[11px] text-slate-500">每位治療師個人課表（含早務／晚務、WR、評估 ICF、復工）</div>
             </div>
           </label>
         </div>
@@ -3093,10 +3109,68 @@
       }).join('');
 
       return `
-        <h2 style="font-size:14pt; font-weight:bold; text-align:center; margin:0 0 8px 0;">
-          ${state.year}年${periods.label} 精神科病房職能治療活動時間總表
-        </h2>
-        ${tablesHtml}
+        <div class="print-first-page">
+          <h2 style="font-size:14pt; font-weight:bold; text-align:center; margin:0 0 6px 0;">
+            ${state.year}年${periods.label} 精神科病房職能治療活動時間總表
+          </h2>
+          ${tablesHtml}
+          ${buildEvalRehabBlockHtml(tableClass)}
+        </div>
+      `;
+    }
+
+    /**
+     * 評估與 ICF 總表＋復健工作總表（列印／Word 第一頁與病房總表一起呈現）
+     */
+    function buildEvalRehabBlockHtml(tableClass = 'summary-table') {
+      const evalRowsHtml = [
+        ['上午評估', 'amEval'], ['上午ICF', 'amIcf'], ['下午評估', 'pmEval'], ['下午ICF', 'pmIcf']
+      ].map(([label, key]) => `
+        <tr>
+          <td style="font-weight:bold; background:#F9FAFB;">${label}</td>
+          ${DAYS.map((_, d) => {
+            const txt = (state.evalIcf[key][d] || []).map(it => {
+              const t = getTherapist(it.therapistId);
+              const cat = getEvalCategory(it);
+              const catStr = cat ? `(${cat})` : '';
+              return `${t ? t.short : ''}${catStr}${it.time ? ' ' + it.time : ''}`;
+            }).join(' / ');
+            return `<td>${escapeHtml(txt) || '&nbsp;'}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+
+      const rehabRowsHtml = [
+        ['上午園藝', 'amGarden'], ['上午掃地', 'amSweep'], ['下午園藝', 'pmGarden'], ['下午掃地', 'pmSweep']
+      ].map(([label, key]) => `
+        <tr>
+          <td style="font-weight:bold; background:#F9FAFB;">${label}</td>
+          ${DAYS.map((_, d) => {
+            const t = getTherapist(state.rehab[key][d]);
+            return `<td>${t ? escapeHtml(t.short) : '&nbsp;'}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+
+      const headCells = `
+        <th style="width:17.2%; background:#F3F4F6;">一</th>
+        <th style="width:17.2%; background:#F3F4F6;">二</th>
+        <th style="width:17.2%; background:#F3F4F6;">三</th>
+        <th style="width:17.2%; background:#F3F4F6;">四</th>
+        <th style="width:17.2%; background:#F3F4F6;">五</th>
+      `;
+
+      return `
+        <h3 style="font-size:11pt; font-weight:bold; margin:6px 0 3px 0;">評估與 ICF 總表</h3>
+        <table class="${tableClass}" style="margin-bottom:6px;">
+          <tr><th style="width:14%; background:#F3F4F6;">類別</th>${headCells}</tr>
+          ${evalRowsHtml}
+        </table>
+        <h3 style="font-size:11pt; font-weight:bold; margin:6px 0 3px 0;">復健工作（復工）總表</h3>
+        <table class="${tableClass}" style="margin-bottom:6px;">
+          <tr><th style="width:14%; background:#F3F4F6;">項目</th>${headCells}</tr>
+          ${rehabRowsHtml}
+        </table>
       `;
     }
 
@@ -3131,68 +3205,14 @@
         </table>
       `).join('');
 
-      const evalRowsHtml = [
-        ['上午評估', 'amEval'], ['上午ICF', 'amIcf'], ['下午評估', 'pmEval'], ['下午ICF', 'pmIcf']
-      ].map(([label, key]) => `
-        <tr>
-          <td style="font-weight:bold; background:#F9FAFB;">${label}</td>
-          ${DAYS.map((_, d) => {
-            const txt = (state.evalIcf[key][d] || []).map(it => {
-              const t = getTherapist(it.therapistId);
-              const cat = getEvalCategory(it);
-              const catStr = cat ? `(${cat})` : '';
-              return `${t ? t.short : ''}${catStr}${it.time ? ' ' + it.time : ''}`;
-            }).join(' / ');
-            return `<td>${escapeHtml(txt) || '&nbsp;'}</td>`;
-          }).join('')}
-        </tr>
-      `).join('');
-
-      const rehabRowsHtml = [
-        ['上午園藝', 'amGarden'], ['上午掃地', 'amSweep'], ['下午園藝', 'pmGarden'], ['下午掃地', 'pmSweep']
-      ].map(([label, key]) => `
-        <tr>
-          <td style="font-weight:bold; background:#F9FAFB;">${label}</td>
-          ${DAYS.map((_, d) => {
-            const t = getTherapist(state.rehab[key][d]);
-            return `<td>${t ? escapeHtml(t.short) : '&nbsp;'}</td>`;
-          }).join('')}
-        </tr>
-      `).join('');
-
       return `
         <h2 style="font-size:14pt; font-weight:bold; text-align:center; margin:0 0 8px 0;">
-          ${state.year}年${periods.label} 個人活動時間表 / 評估ICF / 復健工作總表
+          ${state.year}年${periods.label} 個人活動時間表
         </h2>
         ${personalHtml}
-        <h3 style="font-size:11pt; font-weight:bold; margin:8px 0 4px 0;">評估與 ICF 總表</h3>
-        <table class="${tableClass}" style="margin-bottom:6px;">
-          <tr>
-            <th style="width:14%; background:#F3F4F6;">類別</th>
-            <th style="width:17.2%; background:#F3F4F6;">一</th>
-            <th style="width:17.2%; background:#F3F4F6;">二</th>
-            <th style="width:17.2%; background:#F3F4F6;">三</th>
-            <th style="width:17.2%; background:#F3F4F6;">四</th>
-            <th style="width:17.2%; background:#F3F4F6;">五</th>
-          </tr>
-          ${evalRowsHtml}
-        </table>
-        <h3 style="font-size:11pt; font-weight:bold; margin:8px 0 4px 0;">復健工作（復工）總表</h3>
-        <table class="${tableClass}" style="margin-bottom:6px;">
-          <tr>
-            <th style="width:14%; background:#F3F4F6;">項目</th>
-            <th style="width:17.2%; background:#F3F4F6;">一</th>
-            <th style="width:17.2%; background:#F3F4F6;">二</th>
-            <th style="width:17.2%; background:#F3F4F6;">三</th>
-            <th style="width:17.2%; background:#F3F4F6;">四</th>
-            <th style="width:17.2%; background:#F3F4F6;">五</th>
-          </tr>
-          ${rehabRowsHtml}
-        </table>
         <p style="font-size:9.5pt; margin-top:6px;">
           <b>活動輪替順序：</b>${escapeHtml(state.activities.join(' → '))}　｜　
-          <b>紀錄二次順序：</b>${escapeHtml(state.recordOrder)}（本期：${escapeHtml(state.recordCurrent)}）　｜　
-          ${escapeHtml(state.footerNote)}
+          <b>紀錄二次順序：</b>${escapeHtml(state.recordOrder)}（本期：${escapeHtml(state.recordCurrent)}）
         </p>
       `;
     }
@@ -3331,6 +3351,8 @@
                 text-align: center;
                 vertical-align: middle;
               }
+              div.print-first-page table.summary-table { font-size: 9pt; }
+              div.print-first-page table.summary-table td, div.print-first-page table.summary-table th { padding: 1px 3px; }
               table.announce-word-table {
                 width: 100%;
                 border-collapse: collapse;
@@ -3467,7 +3489,6 @@
       sheetEvalIcf.push([]);
       sheetEvalIcf.push(['紀錄二次順序', state.recordOrder || '']);
       sheetEvalIcf.push(['本期二次紀錄', state.recordCurrent || '']);
-      sheetEvalIcf.push(['總表備註', state.footerNote || '']);
 
       // (4) 活動輪替與公告
       const formatAnnouncementPlain = (cell) => {
@@ -3519,14 +3540,14 @@
             cols: [{ wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 15 }]
           },
           {
-            name: '個人課表總覽',
-            data: sheetPersonal,
-            cols: [{ wch: 24 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }]
-          },
-          {
             name: '評估與ICF總表',
             data: sheetEvalIcf,
             cols: [{ wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }]
+          },
+          {
+            name: '個人課表總覽',
+            data: sheetPersonal,
+            cols: [{ wch: 24 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }]
           },
           {
             name: '活動輪替與公告',
@@ -3689,14 +3710,13 @@
       }
 
       // Tab 2 備註欄位監聽
-      ['recordOrderInput', 'recordCurrentInput', 'footerNoteInput'].forEach(id => {
+      ['recordOrderInput', 'recordCurrentInput'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('input', (e) => {
           const map = {
             recordOrderInput: 'recordOrder',
-            recordCurrentInput: 'recordCurrent',
-            footerNoteInput: 'footerNote'
+            recordCurrentInput: 'recordCurrent'
           };
           if (!requireEditPermission()) {
             e.target.value = state[map[id]] || '';
